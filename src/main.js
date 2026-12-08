@@ -213,3 +213,128 @@ function refreshHud() {
   el.btnB.classList.toggle('on', state.mode === 'picking');
   el.btnNext.disabled = state.placing;
 }
+
+/* ------------------------------------------------------------------ *
+ *  Fluxo dos módulos
+ * ------------------------------------------------------------------ */
+function startMode(mode) {
+  state.mode = mode;
+  const cfg = MODES[mode];
+  disposeGroup(stage);
+  state.container = new Container(cfg);
+  visual = buildVisual(cfg);
+  boxesGroup = new THREE.Group();
+  guideGroup = new THREE.Group();
+  stage.add(visual.group, boxesGroup, guideGroup);
+  state.pending = null;
+  state.info = null;
+  state.ghost = null;
+  state.rejected = 0;
+  state.anims.length = 0;
+  beginPlacing();
+}
+
+function beginPlacing() {
+  state.placing = true;
+  state.wantAnchor = false;
+  state.anchor?.delete();
+  state.anchor = null;
+  refreshHud();
+}
+
+function confirmPlacement() {
+  state.placing = false;
+  state.wantAnchor = true; // a Anchor é criada no próximo frame
+  reticle.visible = false;
+  toast(`${MODES[state.mode].thing[0].toUpperCase()}${MODES[state.mode].thing.slice(1)} fixado${state.mode === 'picking' ? 'a' : ''}.`, 'ok', 1800);
+  refreshHud();
+}
+
+function clearGuide() {
+  disposeGroup(guideGroup);
+  state.ghost = null;
+}
+
+function commit(box, slot) {
+  state.container.place(box, slot);
+  const p = state.container.toLocal(slot);
+  const mesh = makeBoxMesh(box.color.hex, slot.sx, slot.sy, slot.sz);
+  mesh.position.set(p.x, p.y + 0.3, p.z);
+  boxesGroup.add(mesh);
+  state.anims.push({ mesh, toY: p.y, t0: performance.now() });
+  state.info = { box, slot, status: 'placed' };
+}
+
+function showGuide(box, slot) {
+  const p = state.container.toLocal(slot);
+  const ghost = makeBoxMesh(box.color.hex, slot.sx, slot.sy, slot.sz);
+  ghost.material.transparent = true;
+  ghost.material.opacity = 0.5;
+  ghost.position.set(p.x, p.y, p.z);
+  guideGroup.add(ghost);
+  state.ghost = ghost;
+  state.info = { box, slot, status: 'guide' };
+}
+
+function reject(box, slot) {
+  const cfg = MODES[state.mode];
+  state.rejected++;
+  state.flashUntil = performance.now() + 1500;
+  state.info = { box, slot, status: 'rejected' };
+
+  // Caixa recusada fica "flutuando" ao lado, destacada em rosa
+  const geo = new THREE.BoxGeometry(box.w, box.h, box.d);
+  const mark = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.3 }));
+  mark.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xff2d95 })));
+  mark.position.set(cfg.width / 2 + 0.3 + box.w / 2, box.h / 2, 0);
+  guideGroup.add(mark);
+
+  navigator.vibrate?.(150);
+  toast(REASONS[slot.reason](box), 'bad', 5000);
+}
+
+// Cubagem: toque = sorteia e empilha. Picking: toque 1 = guia, toque 2 = confirma.
+function drawBox() {
+  clearGuide();
+  const box = randomBox();
+  const slot = state.container.findSlot(box);
+  if (state.mode === 'cubagem') {
+    slot.ok ? commit(box, slot) : reject(box, slot);
+  } else {
+    state.pending = { box, slot };
+    slot.ok ? showGuide(box, slot) : reject(box, slot);
+  }
+  refreshHud();
+}
+
+function confirmPending() {
+  const p = state.pending;
+  if (!p) return drawBox();
+  clearGuide();
+  state.pending = null;
+  if (p.slot.ok) {
+    commit(p.box, p.slot);
+  } else {
+    state.info = { ...state.info, status: 'discarded' };
+    toast('Caixa descartada. Toque para sortear a próxima.', 'info', 2000);
+  }
+  refreshHud();
+}
+
+function onSelect() {
+  if (!renderer.xr.isPresenting) return;
+  if (state.placing) {
+    if (reticleOK) confirmPlacement();
+    return;
+  }
+  state.mode === 'picking' ? confirmPending() : drawBox();
+}
+renderer.xr.getController(0).addEventListener('select', onSelect);
+scene.add(renderer.xr.getController(0));
+
+el.btnA.addEventListener('click', () => startMode('cubagem'));
+el.btnB.addEventListener('click', () => startMode('picking'));
+el.btnNext.addEventListener('click', () => { if (!state.placing) drawBox(); });
+el.btnMove.addEventListener('click', beginPlacing);
+el.btnClear.addEventListener('click', () => startMode(state.mode));
+el.btnExit.addEventListener('click', () => renderer.xr.getSession()?.end());
