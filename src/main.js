@@ -169,3 +169,47 @@ function makeBoxMesh(hex, sx, sy, sz) {
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x111111 })));
   return mesh;
 }
+
+/* ------------------------------------------------------------------ *
+ *  HUD
+ * ------------------------------------------------------------------ */
+let toastTimer;
+function toast(msg, kind = 'info', ms = 3500) {
+  el.toast.textContent = msg;
+  el.toast.className = `ui ${kind}`;
+  el.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.toast.hidden = true; }, ms);
+}
+
+const cm = (v) => Math.round(v * 100);
+function boxDesc(b) {
+  return `<span class="dot ${b.color.key}"></span><b>${b.color.name}</b> ${cm(b.w)}×${cm(b.h)}×${cm(b.d)} cm · V = ${f3(b.volume)} m³`;
+}
+
+function cardHtml() {
+  const cfg = MODES[state.mode];
+  const i = state.info;
+  if (state.placing) return `<b>Aponte para o chão ou mesa.</b><br>Toque para fixar ${cfg.thing}.`;
+  if (!i) return state.mode === 'cubagem' ? 'Toque na tela para empilhar uma caixa.' : 'Toque para sortear a próxima caixa.';
+  const d = boxDesc(i.box);
+  if (i.status === 'placed') return `${d}<br>Empilhada ✔ (altura ${cm(i.slot.y)} cm)`;
+  if (i.status === 'guide') return `${d}<br><b>Coloque no local destacado</b> e toque para confirmar.`;
+  if (i.status === 'rejected') return `${d}<br><span class="bad-text">NÃO É POSSÍVEL EMPILHAR</span>`;
+  return `${d}<br>Descartada.`;
+}
+
+function refreshHud() {
+  const c = state.container;
+  const n = { red: 0, green: 0, blue: 0 };
+  c.boxes.forEach((b) => n[b.color.key]++);
+  const pct = ((100 * c.usedVolume) / c.volume).toFixed(1).replace('.', ',');
+  el.stats.innerHTML =
+    `Ocupação <b>${pct}%</b> · ${c.boxes.length} caixas · ` +
+    `<span class="dot red"></span>${n.red} <span class="dot green"></span>${n.green} <span class="dot blue"></span>${n.blue}` +
+    ` · ${state.rejected} recusada(s)`;
+  el.card.innerHTML = cardHtml();
+  el.btnA.classList.toggle('on', state.mode === 'cubagem');
+  el.btnB.classList.toggle('on', state.mode === 'picking');
+  el.btnNext.disabled = state.placing;
+}
