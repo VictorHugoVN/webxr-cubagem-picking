@@ -96,3 +96,76 @@ const state = {
   flashUntil: 0,
   anims: [],
 };
+
+/* ------------------------------------------------------------------ *
+ *  Construção visual
+ * ------------------------------------------------------------------ */
+function disposeGroup(g) {
+  g.traverse((o) => {
+    o.geometry?.dispose();
+    if (o.material) [].concat(o.material).forEach((m) => m.dispose());
+  });
+  g.clear();
+}
+
+function buildVisual(cfg) {
+  const { width: W, depth: D, maxHeight: H } = cfg;
+  const g = new THREE.Group();
+
+  if (cfg.kind === 'pallet') {
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(W, 0.12, D),
+      new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }),
+    );
+    slab.position.y = -0.06;
+    g.add(slab);
+  } else {
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(W, 0.04, D),
+      new THREE.MeshStandardMaterial({ color: 0x546e7a, roughness: 0.8 }),
+    );
+    floor.position.y = -0.02;
+    g.add(floor);
+
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0x90a4ae, transparent: true, opacity: 0.25, side: THREE.DoubleSide,
+    });
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.03, H, D), wallMat);
+    cab.position.set(-W / 2 - 0.015, H / 2, 0);
+    g.add(cab);
+    for (const s of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.03), wallMat);
+      side.position.set(0, H / 2, s * (D / 2 + 0.015));
+      g.add(side);
+    }
+    const tail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 0.006, D),
+      new THREE.MeshBasicMaterial({ color: 0xffc107 }),
+    );
+    tail.position.set(W / 2, 0.003, 0); // faixa da traseira (abertura)
+    g.add(tail);
+  }
+
+  // Grade de 10 cm no piso
+  const pts = [];
+  for (let x = -W / 2; x <= W / 2 + 1e-6; x += 0.1) pts.push(x, 0.003, -D / 2, x, 0.003, D / 2);
+  for (let z = -D / 2; z <= D / 2 + 1e-6; z += 0.1) pts.push(-W / 2, 0.003, z, W / 2, 0.003, z);
+  const gridGeo = new THREE.BufferGeometry();
+  gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.add(new THREE.LineSegments(gridGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })));
+
+  // Volume útil (cubagem) em wireframe
+  const edgesMat = new THREE.LineBasicMaterial({ color: 0x7dd3fc });
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, D)), edgesMat);
+  edges.position.y = H / 2;
+  g.add(edges);
+
+  return { group: g, edgesMat };
+}
+
+function makeBoxMesh(hex, sx, sy, sz) {
+  const geo = new THREE.BoxGeometry(sx, sy, sz);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.6 }));
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x111111 })));
+  return mesh;
+}
