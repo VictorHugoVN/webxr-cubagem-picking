@@ -1,0 +1,20 @@
+{
+  "name": "cubagem-picking-webxr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sistema de auxílio à cubagem e picking via WebXR (Three.js)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test test/packer.test.mjs"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^1.1.0",
+    "vite": "^5.4.0"
+  }
+}
