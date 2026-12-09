@@ -355,7 +355,7 @@ $('start').appendChild(arButton);
 
 renderer.xr.addEventListener('sessionstart', async () => {
   const session = renderer.xr.getSession();
-  el.overlay.style.display = 'block';
+  //el.overlay.style.display = 'block';
   startMode(state.mode);
   try {
     const viewer = await session.requestReferenceSpace('viewer');
@@ -371,7 +371,7 @@ renderer.xr.addEventListener('sessionend', () => {
   state.anchor = null;
   reticle.visible = false;
   world.visible = false;
-  el.overlay.style.display = 'none';
+  //el.overlay.style.display = 'none';
 });
 
 /* ------------------------------------------------------------------ *
