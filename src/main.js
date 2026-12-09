@@ -338,3 +338,38 @@ el.btnNext.addEventListener('click', () => { if (!state.placing) drawBox(); });
 el.btnMove.addEventListener('click', beginPlacing);
 el.btnClear.addEventListener('click', () => startMode(state.mode));
 el.btnExit.addEventListener('click', () => renderer.xr.getSession()?.end());
+
+/* ------------------------------------------------------------------ *
+ *  Sessão WebXR (immersive-ar + hit-test + dom-overlay + anchors)
+ * ------------------------------------------------------------------ */
+const arButton = ARButton.createButton(renderer, {
+  requiredFeatures: ['hit-test'],
+  optionalFeatures: ['dom-overlay', 'anchors'],
+  domOverlay: { root: el.overlay },
+});
+Object.assign(arButton.style, {
+  position: 'static', left: 'auto', bottom: 'auto', width: 'auto',
+  padding: '14px 28px', fontSize: '16px', borderRadius: '10px',
+});
+$('start').appendChild(arButton);
+
+renderer.xr.addEventListener('sessionstart', async () => {
+  const session = renderer.xr.getSession();
+  el.overlay.style.display = 'block';
+  startMode(state.mode);
+  try {
+    const viewer = await session.requestReferenceSpace('viewer');
+    hitTestSource = await session.requestHitTestSource({ space: viewer });
+  } catch (err) {
+    toast('Falha ao iniciar o hit-test: ' + err.message, 'bad', 8000);
+  }
+});
+
+renderer.xr.addEventListener('sessionend', () => {
+  hitTestSource?.cancel();
+  hitTestSource = null;
+  state.anchor = null;
+  reticle.visible = false;
+  world.visible = false;
+  el.overlay.style.display = 'none';
+});
