@@ -373,3 +373,75 @@ renderer.xr.addEventListener('sessionend', () => {
   world.visible = false;
   el.overlay.style.display = 'none';
 });
+
+/* ------------------------------------------------------------------ *
+ *  Loop de render
+ * ------------------------------------------------------------------ */
+const _p = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+
+function render(_t, frame) {
+  const now = performance.now();
+
+  if (frame) {
+    const refSpace = renderer.xr.getReferenceSpace();
+
+    if (hitTestSource) {
+      const results = frame.getHitTestResults(hitTestSource);
+      reticleOK = false;
+      if (results.length) {
+        const pose = results[0].getPose(refSpace);
+        // só superfícies horizontais (normal apontando para cima)
+        if (pose && pose.transform.matrix[5] > 0.9) {
+          reticleOK = true;
+          reticle.matrix.fromArray(pose.transform.matrix);
+        }
+      }
+      reticle.visible = state.placing && reticleOK;
+      if (state.placing) {
+        world.visible = reticleOK;
+        if (reticleOK) {
+          world.matrix.copy(reticle.matrix);
+          world.matrixWorldNeedsUpdate = true;
+        }
+      }
+    }
+
+    // Fixa o contêiner com uma Anchor na pose onde o usuário confirmou
+    if (state.wantAnchor && frame.createAnchor) {
+      state.wantAnchor = false;
+      world.matrix.decompose(_p, _q, _s);
+      frame.createAnchor(new XRRigidTransform(
+        { x: _p.x, y: _p.y, z: _p.z },
+        { x: _q.x, y: _q.y, z: _q.z, w: _q.w },
+      ), refSpace).then((a) => { state.anchor = a; }).catch(() => {});
+    }
+    if (!state.placing && state.anchor && frame.trackedAnchors?.has(state.anchor)) {
+      const pose = frame.getPose(state.anchor.anchorSpace, refSpace);
+      if (pose) {
+        world.matrix.fromArray(pose.transform.matrix);
+        world.matrixWorldNeedsUpdate = true;
+      }
+    }
+  }
+
+  // Animações: queda das caixas, pulso do guia, flash de recusa
+  for (let i = state.anims.length - 1; i >= 0; i--) {
+    const a = state.anims[i];
+    const k = Math.min(1, (now - a.t0) / 280);
+    a.mesh.position.y = a.toY + 0.3 * (1 - k) * (1 - k);
+    if (k >= 1) state.anims.splice(i, 1);
+  }
+  if (state.ghost) state.ghost.material.opacity = 0.35 + 0.2 * Math.sin(now / 180);
+  if (visual) visual.edgesMat.color.set(now < state.flashUntil ? 0xff2d95 : 0x7dd3fc);
+
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(render);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
