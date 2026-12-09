@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cubagem &amp; Picking AR</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8;
+            --red:#e53935; --green:#43a047; --blue:#1e88e5; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; background:var(--bg); color:var(--fg); }
+    canvas { position:fixed; inset:0; z-index:-1; pointer-events:none; }
+    #intro { max-width:640px; margin:0 auto; padding:32px 20px 48px; }
+    h1 { font-size:1.6rem; margin:0 0 .25rem; }
+    .muted { color:var(--muted); }
+    .box { background:var(--card); border-radius:12px; padding:14px 16px; margin:16px 0; }
+    .box h2 { font-size:1rem; margin:0 0 6px; }
+    .box ul { margin:0; padding-left:1.1rem; }
+    #start { margin:24px 0; }
+
+    .dot { display:inline-block; width:.8em; height:.8em; border-radius:3px; margin:0 .25em 0 .1em; vertical-align:-1px; }
+    .dot.red { background:var(--red); } .dot.green { background:var(--green); } .dot.blue { background:var(--blue); }
+
+    /* ---------- Overlay (DOM Overlay do WebXR) ---------- */
+    #overlay { display:none; font:14px/1.35 system-ui, sans-serif; color:#fff; }
+    #overlay .ui { pointer-events:auto; }
+    .top { position:absolute; top:max(10px, env(safe-area-inset-top)); left:10px; right:10px; display:flex; gap:8px; justify-content:space-between; }
+    .seg { display:flex; background:rgba(15,23,42,.8); border-radius:10px; overflow:hidden; }
+    .seg button { background:none; border:0; color:#cbd5e1; padding:10px 14px; font-weight:600; }
+    .seg button.on { background:var(--accent); color:#0f172a; }
+    #overlay button { font:inherit; }
+    .ghost { background:rgba(15,23,42,.8); color:#fff; border:0; border-radius:10px; padding:10px 14px; }
+    .bottom { position:absolute; left:10px; right:10px; bottom:max(10px, env(safe-area-inset-bottom)); background:rgba(15,23,42,.85); border-radius:14px; padding:12px; }
+    #card { min-height:2.8em; margin-bottom:6px; }
+    #stats { color:#cbd5e1; font-size:12.5px; margin-bottom:10px; }
+    .row { display:flex; gap:8px; }
+    .row button { flex:1; background:var(--accent); color:#0f172a; border:0; border-radius:10px; padding:12px 6px; font-weight:700; }
+    .row button.sec { background:#334155; color:#fff; }
+    .row button:disabled { opacity:.4; }
+    #toast { position:absolute; left:10px; right:10px; top:max(70px, calc(env(safe-area-inset-top) + 60px)); padding:12px 14px; border-radius:12px; font-weight:600; background:#0f172acc; }
+    #toast.bad { background:#be185d; }
+    #toast.ok { background:#15803d; }
+    #toast[hidden] { display:none; }
+    .bad-text { color:#f472b6; font-weight:700; }
+  </style>
+</head>
+<body>
+  <main id="intro">
+    <h1>Cubagem &amp; Picking em RA</h1>
+    <p class="muted">WebXR + Three.js · hit-test · caixas geradas aleatoriamente</p>
+
+    <div class="box">
+      <h2>Como usar</h2>
+      <ul>
+        <li>Abra no Chrome (Android com ARCore) ou no navegador de um headset com passthrough.</li>
+        <li>Toque em <b>START AR</b>, aponte para o chão/mesa e toque para fixar o palete (ou a caçamba).</li>
+        <li><b>Cubagem:</b> cada toque sorteia uma caixa e a empilha automaticamente.</li>
+        <li><b>Picking:</b> a caixa sorteada aparece como guia no local ideal; toque para confirmar. Se não der para empilhar, a caixa é destacada em rosa.</li>
+      </ul>
+    </div>
+
+    <div class="box" id="legend"></div>
+
+    <div id="start"></div>
+    <p class="muted" id="support"></p>
+  </main>
+
+  <div id="overlay">
+    <div class="top ui">
+      <div class="seg">
+        <button id="btnA" class="on">Cubagem</button>
+        <button id="btnB">Picking</button>
+      </div>
+      <button id="btnExit" class="ghost">Sair</button>
+    </div>
+    <div id="toast" class="ui" hidden></div>
+    <div class="bottom ui">
+      <div id="card"></div>
+      <div id="stats"></div>
+      <div class="row">
+        <button id="btnNext">Nova caixa</button>
+        <button id="btnMove" class="sec">Reposicionar</button>
+        <button id="btnClear" class="sec">Limpar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
